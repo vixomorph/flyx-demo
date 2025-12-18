@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}Task #{{ task.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Task #{{ task.id }}</h2>
+    <a href="{{ url_for('tasks.task_list') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Queue
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Task Details</span>
+                <span class="badge bg-{{ 'success' if task.status == 'Closed' else 'warning' if task.status == 'Blocked' else 'info' if task.status == 'In Progress' else 'danger' if task.status == 'Rework' else 'primary' if task.status == 'Ready' else 'secondary' }} fs-6">
+                    {{ task.status }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Workflow:</strong> {{ task.workflow_type }}</p>
+                        <p><strong>Skill Required:</strong> {{ skill.skill_name if skill else '-' }}</p>
+                        <p><strong>Complexity:</strong> {{ task.complexity_level }}</p>
+                        <p><strong>Site:</strong> {{ task.site }}</p>
+                        <p><strong>Room:</strong> {{ task.room }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Created By:</strong> {{ task.creator.full_name if task.creator else '-' }}</p>
+                        <p><strong>Assigned To:</strong> {{ task.assignee.full_name if task.assignee else 'Unassigned' }}</p>
+                        <p><strong>Ready At:</strong> {{ task.ready_at.strftime('%Y-%m-%d %H:%M') if task.ready_at else '-' }}</p>
+                        <p><strong>Started At:</strong> {{ task.started_at.strftime('%Y-%m-%d %H:%M') if task.started_at else '-' }}</p>
+                        <p><strong>Completed At:</strong> {{ task.completed_at.strftime('%Y-%m-%d %H:%M') if task.completed_at else '-' }}</p>
+                    </div>
+                </div>
+                
+                {% if task.notes %}
+                <div class="mt-3">
+                    <strong>Notes:</strong>
+                    <p class="text-muted">{{ task.notes }}</p>
+                </div>
+                {% endif %}
+                
+                <hr>
+                
+                <div class="row text-center">
+                    <div class="col">
+                        <h5>{{ task.get_lead_time_hours() or '-' }}h</h5>
+                        <small class="text-muted">Lead Time</small>
+                    </div>
+                    <div class="col">
+                        <h5>{{ task.get_blocked_time_hours() or 0 }}h</h5>
+                        <small class="text-muted">Blocked Time</small>
+                    </div>
+                    <div class="col">
+                        <h5>{{ task.get_flow_efficiency() or '-' }}%</h5>
+                        <small class="text-muted">Flow Efficiency</small>
+                    </div>
+                    <div class="col">
+                        <h5>{{ task.reopened_count }}</h5>
+                        <small class="text-muted">Reopened</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mb-4">
+            <div class="card-header">Dependencies</div>
+            <div class="card-body">
+                <div class="d-flex align-items-center mb-3">
+                    <span class="me-3">Gate Status:</span>
+                    {% if task.dependency_gate_passed %}
+                    <span class="badge bg-success">Passed</span>
+                    {% else %}
+                    <span class="badge bg-danger">Not Passed</span>
+                    {% endif %}
+                    {% if task.dependency_violation %}
+                    <span class="badge bg-warning ms-2">Violation Recorded</span>
+                    {% endif %}
+                </div>
+                
+                {% if task.dependencies %}
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Required</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for dep in task.dependencies %}
+                        <tr>
+                            <td>{{ dep.dependency_name }}</td>
+                            <td>{{ dep.dependency_type }}</td>
+                            <td>{{ 'Yes' if dep.is_required else 'No' }}</td>
+                            <td>
+                                {% if dep.is_met %}
+                                <span class="badge bg-success">Met</span>
+                                {% else %}
+                                <span class="badge bg-danger">Not Met</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted">No dependencies defined</p>
+                {% endif %}
+                
+                {% if session.role in ['admin', 'manager'] and not task.dependency_gate_passed %}
+                <form method="POST" action="{{ url_for('tasks.override_dependency', task_id=task.id) }}" class="mt-3">
+                    <div class="input-group">
+                        <input type="text" name="comment" class="form-control" placeholder="Override comment (required)" required>
+                        <button type="submit" class="btn btn-warning">Override Dependencies</button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">Event History</div>
+            <div class="card-body">
+                <div class="timeline">
+                    {% for event in events %}
+                    <div class="d-flex mb-3">
+                        <div class="me-3">
+                            <span class="badge bg-{{ 'success' if event.event_type in ['Completed', 'Accepted'] else 'danger' if event.event_type in ['Blocked', 'DependencyViolation', 'Reopened'] else 'info' }}">
+                                {{ event.event_type }}
+                            </span>
+                        </div>
+                        <div>
+                            <small class="text-muted">{{ event.event_time.strftime('%Y-%m-%d %H:%M') }}</small>
+                            {% if event.actor %}
+                            <small class="text-muted">by {{ event.actor.full_name }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">Actions</div>
+            <div class="card-body">
+                {% if task.status == 'Ready' and (task.assigned_to == session.user_id or session.role in ['admin', 'manager']) %}
+                <form method="POST" action="{{ url_for('tasks.start_task', task_id=task.id) }}" class="mb-2">
+                    <button type="submit" class="btn btn-success w-100">Start Task</button>
+                </form>
+                {% endif %}
+                
+                {% if task.status == 'In Progress' and (task.assigned_to == session.user_id or session.role in ['admin', 'manager']) %}
+                <form method="POST" action="{{ url_for('tasks.complete_task', task_id=task.id) }}" class="mb-2">
+                    <button type="submit" class="btn btn-success w-100">Complete Task</button>
+                </form>
+                
+                <form method="POST" action="{{ url_for('tasks.block_task', task_id=task.id) }}" class="mb-2">
+                    <select name="reason" class="form-select mb-2">
+                        <option value="Access">Access Issue</option>
+                        <option value="Config">Configuration Issue</option>
+                        <option value="WaitingOnOtherTeam">Waiting on Other Team</option>
+                        <option value="Parts">Parts Missing</option>
+                        <option value="ValidationFail">Validation Failed</option>
+                        <option value="Unknown">Other</option>
+                    </select>
+                    <button type="submit" class="btn btn-warning w-100">Block Task</button>
+                </form>
+                {% endif %}
+                
+                {% if task.status == 'Blocked' and (task.assigned_to == session.user_id or session.role in ['admin', 'manager']) %}
+                <form method="POST" action="{{ url_for('tasks.unblock_task', task_id=task.id) }}" class="mb-2">
+                    <button type="submit" class="btn btn-info w-100">Unblock Task</button>
+                </form>
+                {% endif %}
+                
+                {% if task.status == 'Rework' and (task.assigned_to == session.user_id or session.role in ['admin', 'manager']) %}
+                <form method="POST" action="{{ url_for('tasks.complete_task', task_id=task.id) }}" class="mb-2">
+                    <button type="submit" class="btn btn-success w-100">Complete Rework</button>
+                </form>
+                {% endif %}
+                
+                {% if task.status == 'Done' and session.role in ['admin', 'manager', 'lead'] %}
+                <form method="POST" action="{{ url_for('tasks.accept_task', task_id=task.id) }}" class="mb-2">
+                    <button type="submit" class="btn btn-primary w-100">Accept Task</button>
+                </form>
+                {% endif %}
+                
+                {% if task.status in ['Done', 'Closed'] and session.role in ['admin', 'manager'] %}
+                <form method="POST" action="{{ url_for('tasks.reopen_task', task_id=task.id) }}">
+                    <input type="text" name="comment" class="form-control mb-2" placeholder="Reason for reopening">
+                    <button type="submit" class="btn btn-danger w-100">Reopen Task</button>
+                </form>
+                {% endif %}
+                
+                {% if not task.status in ['Ready', 'In Progress', 'Blocked', 'Done', 'Rework'] or (task.assigned_to != session.user_id and session.role not in ['admin', 'manager', 'lead']) %}
+                <p class="text-muted text-center">No actions available</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if task.blocks %}
+        <div class="card mt-4">
+            <div class="card-header">Block History</div>
+            <div class="card-body">
+                {% for block in task.blocks %}
+                <div class="mb-2 pb-2 border-bottom">
+                    <strong>{{ block.blocked_reason }}</strong><br>
+                    <small class="text-muted">
+                        Started: {{ block.blocked_start.strftime('%Y-%m-%d %H:%M') }}<br>
+                        {% if block.blocked_end %}
+                        Ended: {{ block.blocked_end.strftime('%Y-%m-%d %H:%M') }}
+                        {% else %}
+                        <span class="text-warning">Ongoing</span>
+                        {% endif %}
+                    </small>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

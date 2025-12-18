@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Login{% endblock %}
+
+{% block content_no_nav %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white text-center py-4">
+                <h2 class="mb-0">FLYX Demo</h2>
+                <small>Flow Efficiency Platform</small>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <input type="text" class="form-control" id="username" name="username" required autofocus>
+                    </div>
+                    <div class="mb-4">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" class="form-control" id="password" name="password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-2">Login</button>
+                </form>
+            </div>
+            <div class="card-footer text-muted small">
+                <strong>Demo Accounts:</strong><br>
+                Admin: admin / admin123<br>
+                Manager: mgr1 / password123<br>
+                Lead: lead01 / password123<br>
+                Tech: tech01 / password123
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

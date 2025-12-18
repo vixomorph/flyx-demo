@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Simulation Control{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Simulation Control</h2>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="card-body">
+                <h3>{{ task_count }}</h3>
+                <small class="text-muted">Total Tasks</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center bg-primary text-white">
+            <div class="card-body">
+                <h3>{{ ready_tasks }}</h3>
+                <small>Ready</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center bg-info text-white">
+            <div class="card-body">
+                <h3>{{ in_progress }}</h3>
+                <small>In Progress</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center bg-warning">
+            <div class="card-body">
+                <h3>{{ blocked }}</h3>
+                <small>Blocked</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center bg-success text-white">
+            <div class="card-body">
+                <h3>{{ done + closed }}</h3>
+                <small>Done/Closed</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center bg-danger text-white">
+            <div class="card-body">
+                <h3>{{ rework }}</h3>
+                <small>Rework</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Generate Demand</h5>
+            </div>
+            <div class="card-body">
+                <p>Creates 50 new tasks distributed among 10 randomly selected build leads. Tasks will have:</p>
+                <ul>
+                    <li>Random workflow types (Network, Optical, Rack, Power, Security)</li>
+                    <li>Complexity levels weighted toward 2-4</li>
+                    <li>2-5 dependencies per task with at least 1 required</li>
+                    <li>Ready dates within the last 7 days</li>
+                </ul>
+                <p>After generation, the assignment engine will automatically assign tasks to qualified technicians.</p>
+                
+                <form method="POST" action="{{ url_for('simulation.generate_demand') }}">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="bi bi-plus-circle me-2"></i>Generate 50 Task Demands
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Simulate Execution</h5>
+            </div>
+            <div class="card-body">
+                <p>Simulates 7 days of work execution including:</p>
+                <ul>
+                    <li>Starting tasks that have assignments and met dependencies</li>
+                    <li>Blocking ~25% of in-progress tasks with various reasons</li>
+                    <li>Resolving blocks after 4-16 hours</li>
+                    <li>Completing and accepting tasks</li>
+                    <li>Reopening ~8% of closed tasks for rework</li>
+                </ul>
+                <p>This will generate meaningful data for the KPI dashboards.</p>
+                
+                <form method="POST" action="{{ url_for('simulation.run_execution') }}">
+                    <button type="submit" class="btn btn-success btn-lg" {% if task_count == 0 %}disabled{% endif %}>
+                        <i class="bi bi-play-circle me-2"></i>Simulate 7 Days of Execution
+                    </button>
+                </form>
+                {% if task_count == 0 %}
+                <small class="text-muted d-block mt-2">Generate tasks first before running simulation</small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if session.role == 'admin' %}
+<div class="card mt-4">
+    <div class="card-header bg-danger text-white">
+        <h5 class="mb-0">Reset Demo Data</h5>
+    </div>
+    <div class="card-body">
+        <p class="text-danger">This will delete all tasks, events, blocks, and dependencies. Users and skills will be preserved.</p>
+        <form method="POST" action="{{ url_for('simulation.reset_data') }}" onsubmit="return confirm('Are you sure you want to reset all task data?');">
+            <button type="submit" class="btn btn-danger">
+                <i class="bi bi-trash me-2"></i>Reset All Task Data
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

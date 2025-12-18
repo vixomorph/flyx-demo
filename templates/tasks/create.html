@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Create Task{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Create New Task</h2>
+    <a href="{{ url_for('tasks.task_list') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Queue
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form method="POST">
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Workflow Type</label>
+                    <select name="workflow_type" class="form-select" required>
+                        {% for wf in workflows %}
+                        <option value="{{ wf }}">{{ wf }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Skill Required</label>
+                    <select name="skill_required" class="form-select" required>
+                        {% for skill in skills %}
+                        <option value="{{ skill.id }}">{{ skill.skill_name }} ({{ skill.category }}) - Level {{ skill.complexity_level }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Complexity Level</label>
+                    <select name="complexity_level" class="form-select" required>
+                        <option value="1">1 - Basic</option>
+                        <option value="2">2 - Simple</option>
+                        <option value="3" selected>3 - Standard</option>
+                        <option value="4">4 - Complex</option>
+                        <option value="5">5 - Expert</option>
+                    </select>
+                </div>
+                
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Site</label>
+                    <select name="site" class="form-select" required>
+                        {% for site in sites %}
+                        <option value="{{ site }}">{{ site }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Room</label>
+                    <select name="room" class="form-select" required>
+                        {% for room in rooms %}
+                        <option value="{{ room }}">{{ room }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-12 mb-3">
+                    <label class="form-label">Notes</label>
+                    <textarea name="notes" class="form-control" rows="3"></textarea>
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-primary">Create Task</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

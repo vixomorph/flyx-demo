@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}Team Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Team Dashboard</h2>
+    <div class="d-flex gap-2">
+        <select class="form-select form-select-sm" style="width: auto;" onchange="location.href='?workflow=' + this.value">
+            <option value="">All Workflows</option>
+            {% for wf in workflows %}
+            <option value="{{ wf }}" {% if selected_workflow == wf %}selected{% endif %}>{{ wf }}</option>
+            {% endfor %}
+        </select>
+        <button class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#kpiModal">
+            <i class="bi bi-info-circle"></i> KPI Info
+        </button>
+        {% if session.role in ['admin', 'manager'] %}
+        <a href="/api/export/tasks" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-download"></i> Export CSV
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4 col-lg-2">
+        <div class="card bg-success text-white h-100">
+            <div class="card-body text-center">
+                <h3 class="mb-0">{{ kpis.first_time_right_rate }}%</h3>
+                <small>First Time Right</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card bg-info text-white h-100">
+            <div class="card-body text-center">
+                <h3 class="mb-0">{{ kpis.avg_lead_time }}h</h3>
+                <small>Avg Lead Time</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card bg-warning text-dark h-100">
+            <div class="card-body text-center">
+                <h3 class="mb-0">{{ kpis.dependency_violation_rate }}%</h3>
+                <small>Violation Rate</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card bg-danger text-white h-100">
+            <div class="card-body text-center">
+                <h3 class="mb-0">{{ kpis.avg_blocked_time }}h</h3>
+                <small>Avg Blocked Time</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body text-center">
+                <h3 class="mb-0">{{ kpis.avg_flow_efficiency }}%</h3>
+                <small>Flow Efficiency</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card bg-secondary text-white h-100">
+            <div class="card-body text-center">
+                <h3 class="mb-0">{{ kpis.total_tasks }}</h3>
+                <small>Total Tasks</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">Rework Events per 10 Tasks by Workflow</div>
+            <div class="card-body">
+                <div class="row">
+                    {% for wf, count in kpis.rework_per_10_by_workflow.items() %}
+                    <div class="col">
+                        <div class="text-center">
+                            <h4 class="{% if count > 1 %}text-danger{% elif count > 0.5 %}text-warning{% else %}text-success{% endif %}">{{ count }}</h4>
+                            <small>{{ wf }}</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Lead Time Trend</div>
+            <div class="card-body">
+                <canvas id="leadTimeChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Block Reasons Breakdown</div>
+            <div class="card-body">
+                <canvas id="blockReasonsChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Rework by Workflow</div>
+            <div class="card-body">
+                <canvas id="reworkChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Flow Efficiency by Workflow</div>
+            <div class="card-body">
+                <canvas id="flowEfficiencyChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const chartData = {{ chart_data | tojson | safe }};
+
+if (chartData.lead_time_trend.length > 0) {
+    new Chart(document.getElementById('leadTimeChart'), {
+        type: 'line',
+        data: {
+            labels: chartData.lead_time_trend.map(d => d.date),
+            datasets: [{
+                label: 'Avg Lead Time (hours)',
+                data: chartData.lead_time_trend.map(d => d.avg_lead_time),
+                borderColor: '#0d6efd',
+                tension: 0.3,
+                fill: false
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+}
+
+if (Object.keys(chartData.block_reasons).length > 0) {
+    new Chart(document.getElementById('blockReasonsChart'), {
+        type: 'pie',
+        data: {
+            labels: Object.keys(chartData.block_reasons),
+            datasets: [{
+                data: Object.values(chartData.block_reasons),
+                backgroundColor: ['#dc3545', '#fd7e14', '#ffc107', '#20c997', '#0dcaf0', '#6c757d']
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+}
+
+if (Object.keys(chartData.rework_by_workflow).length > 0) {
+    new Chart(document.getElementById('reworkChart'), {
+        type: 'bar',
+        data: {
+            labels: Object.keys(chartData.rework_by_workflow),
+            datasets: [{
+                label: 'Rework Events',
+                data: Object.values(chartData.rework_by_workflow),
+                backgroundColor: '#dc3545'
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+}
+
+if (Object.keys(chartData.flow_efficiency_by_workflow).length > 0) {
+    new Chart(document.getElementById('flowEfficiencyChart'), {
+        type: 'bar',
+        data: {
+            labels: Object.keys(chartData.flow_efficiency_by_workflow),
+            datasets: [{
+                label: 'Flow Efficiency %',
+                data: Object.values(chartData.flow_efficiency_by_workflow),
+                backgroundColor: '#198754'
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { max: 100 } } }
+    });
+}
+</script>
+{% endblock %}

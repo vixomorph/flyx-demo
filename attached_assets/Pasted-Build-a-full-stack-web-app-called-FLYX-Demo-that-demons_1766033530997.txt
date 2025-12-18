@@ -1,0 +1,331 @@
+Build a full stack web app called FLYX Demo that demonstrates flow efficiency improvements for a data center build team using DMAIC metrics. The app must show executive ready dashboards and simulate demand and assignment at scale using dummy data.
+
+Primary purpose
+
+Demonstrate that FLYX improves efficiency by reducing non value add time through readiness gates, dependency checks, skill based routing, WIP limits, and KPI measurement. The demo must clearly show KPI outputs for First Time Right Rate, Average Lead Time, Dependency Violation Rate, and Rework Events per Workflow.
+
+⸻
+
+Tech stack requirements
+	•	Python Flask backend
+	•	SQLite database (demo mode)
+	•	SQLAlchemy ORM
+	•	Frontend: HTML, Bootstrap, and Chart.js
+	•	Authentication with session login
+	•	Role based access control
+
+⸻
+
+Roles and users
+
+Create dummy users and store in the database on first run:
+
+User counts
+	•	1 Admin
+	•	2 Managers
+	•	18 Build Leads
+	•	22 Technicians
+
+Role permissions
+
+Admin
+	•	Manage users
+	•	View all dashboards and data
+	•	Trigger simulation runs
+	•	Reset database demo data
+
+Managers
+	•	View team wide dashboards
+	•	View per lead dashboards
+	•	View per technician dashboards
+	•	Export CSV
+
+Build Leads
+	•	Create task demand
+	•	View their own demand queue
+	•	View status of tasks they created
+	•	View KPIs for tasks they created
+
+Technicians
+	•	View tasks assigned to them
+	•	Update task status
+	•	Log blocked reasons
+	•	Request dependency override only if manager approves
+
+⸻
+
+Data model
+
+Implement these tables with realistic fields.
+
+Users
+	•	id
+	•	username
+	•	full_name
+	•	role (admin, manager, lead, tech)
+	•	password_hash
+
+Skills
+	•	id
+	•	skill_name
+	•	category (Network, Optical, Rack, Power, Security)
+	•	complexity_level (1 to 5)
+
+TechnicianSkills
+	•	id
+	•	user_id (tech)
+	•	skill_id
+	•	proficiency_level (0 to 5)
+	•	last_used_date
+
+Tasks
+	•	id
+	•	created_by (lead user_id)
+	•	assigned_to (tech user_id nullable)
+	•	workflow_type (Network, Optical, Rack, Power, Security)
+	•	skill_required (skill_id)
+	•	complexity_level (1 to 5)
+	•	site (string)
+	•	room (string)
+	•	status (New, Ready, In Progress, Blocked, Done, Rework, Closed)
+	•	ready_at datetime
+	•	started_at datetime
+	•	completed_at datetime
+	•	accepted_at datetime
+	•	reopened_count integer default 0
+	•	dependency_gate_passed boolean default false
+	•	dependency_violation boolean default false
+	•	wip_slot_required boolean default true
+	•	notes text
+
+TaskDependencies
+	•	id
+	•	task_id
+	•	dependency_name
+	•	dependency_type (Access, Config, PriorWork, Approval, Parts)
+	•	is_required boolean
+	•	is_met boolean
+	•	met_at datetime nullable
+
+Blocks
+	•	id
+	•	task_id
+	•	blocked_reason (Access, Config, WaitingOnOtherTeam, Parts, ValidationFail, Unknown)
+	•	blocked_start datetime
+	•	blocked_end datetime nullable
+
+Events
+	•	id
+	•	task_id
+	•	event_type (Created, Ready, Started, Blocked, Unblocked, Completed, Accepted, Reopened, Reassigned, DependencyViolation)
+	•	event_time datetime
+	•	actor_user_id
+	•	payload_json text
+
+⸻
+
+Core business logic aligned to DMAIC
+
+1. Readiness and dependency gate
+
+A task cannot move from Ready to In Progress unless:
+	•	dependency_gate_passed is true
+	•	all required dependencies in TaskDependencies are met
+
+If a technician tries to start anyway:
+	•	block the action
+	•	record an event DependencyViolation
+	•	set dependency_violation = true
+
+Include a manager only override flow:
+	•	Managers can mark dependency override with a required comment
+	•	Overrides must be rare and tracked in Events payload
+
+2. Skill based assignment engine
+
+Implement an assignment engine that runs on demand:
+	•	For each Ready task without assignment:
+	•	Find technicians with matching skill_required and proficiency_level >= complexity_level
+	•	Enforce WIP limit per technician: max 3 active tasks in statuses In Progress or Blocked or Rework
+	•	Choose best tech using scoring:
+	•	highest proficiency wins
+	•	lowest current WIP wins
+	•	most recently used skill within last 30 days wins
+If no qualified tech exists:
+	•	leave unassigned
+	•	flag task as needing escalation
+
+3. Rework rules
+
+A task goes to Rework if:
+	•	technician marks ValidationFail block reason, or
+	•	manager reopens the task after completion
+
+When reopened:
+	•	status becomes Rework
+	•	reopened_count increments
+	•	create Events entry Reopened
+
+4. KPI calculations
+
+Compute KPIs for:
+	•	Entire org
+	•	Per manager view
+	•	Per build lead
+	•	Per technician
+	•	Per workflow type
+
+KPI definitions
+
+First Time Right Rate:
+	•	tasks accepted with reopened_count = 0 divided by tasks accepted
+
+Average Lead Time per task:
+	•	average of accepted_at minus ready_at, show in hours
+
+Dependency Violation Rate:
+	•	tasks with dependency_violation = true divided by tasks started
+
+Rework Events per workflow:
+	•	count of Reopened events plus tasks entering Rework status, grouped by workflow_type, normalized per 10 tasks
+
+Also compute:
+	•	Blocked Time per task: sum of Blocks durations
+	•	Flow Efficiency:
+	•	Value Add Time = completed_at minus started_at excluding blocked periods
+	•	Flow Efficiency = Value Add Time divided by Lead Time
+
+All KPI calculations must be visible and explainable on the UI with tooltips.
+
+⸻
+
+Demo data requirements
+
+Create the organization
+
+Generate:
+	•	1 admin account: admin / admin123
+	•	2 managers: mgr1, mgr2
+	•	18 build leads: lead01 to lead18
+	•	22 techs: tech01 to tech22
+
+Populate skills:
+	•	5 categories with at least 6 skills per category, total at least 30 skills
+	•	complexity levels 1 to 5 across skills
+
+Populate technician skills:
+	•	Each tech has 8 to 12 skills
+	•	proficiency distribution realistic:
+	•	some experts level 5
+	•	many level 3 to 4
+	•	few level 1 to 2
+	•	last_used_date randomized within 120 days
+
+⸻
+
+Demand simulation requirements
+
+Build lead task demand simulation
+
+Create a simulation button visible to Admin and Managers:
+	•	“Generate 50 Task Demands”
+
+When clicked:
+	•	randomly select 10 of the 18 build leads to create tasks
+	•	generate total exactly 50 tasks
+	•	each task includes:
+	•	workflow_type distributed across categories
+	•	site and room fields populated, use 3 sites and 2 rooms
+	•	complexity level 1 to 5 with weighted distribution favoring 2 to 4
+	•	dependencies generated:
+	•	2 to 5 dependencies per task
+	•	at least 1 required dependency
+	•	set status to Ready
+	•	set ready_at to a timestamp within last 7 days
+
+Then automatically run assignment engine to assign tasks where possible.
+
+Simulated execution progression
+
+Provide another button for Admin and Managers:
+	•	“Simulate 7 Days of Execution”
+
+When clicked:
+	•	for each day:
+	•	move some tasks to In Progress if assigned and dependencies met
+	•	randomly block 25 percent of in progress tasks with a realistic blocked reason
+	•	randomly resolve blocks after 4 to 16 hours
+	•	complete a subset of tasks daily
+	•	accept completed tasks with a lag of 2 to 12 hours
+	•	reopen 8 percent of completed tasks to simulate rework
+
+This must produce meaningful KPI numbers for the dashboards.
+
+⸻
+
+UI requirements
+
+Navigation
+	•	Login page
+	•	Role based sidebar menu
+	•	Pages:
+	•	Team Dashboard (Managers, Admin)
+	•	Lead Dashboard (Leads, Managers, Admin)
+	•	Technician Dashboard (Techs, Managers, Admin)
+	•	Task Queue (role scoped)
+	•	Simulation Control (Admin, Managers)
+	•	Admin User Management (Admin only)
+
+Dashboards must show
+	1.	KPI tiles:
+
+	•	First Time Right Rate
+	•	Average Lead Time
+	•	Dependency Violation Rate
+	•	Rework Events per Workflow
+	•	Blocked Time average
+	•	Flow Efficiency average
+
+	2.	Charts using Chart.js:
+
+	•	Lead time trend by day
+	•	Block reasons breakdown pie
+	•	Rework by workflow bar chart
+	•	Dependency violation trend
+	•	Flow efficiency by workflow
+
+	3.	Table views:
+
+	•	Tasks list with filters:
+	•	workflow_type
+	•	status
+	•	lead
+	•	assigned tech
+	•	dependency violation flag
+	•	Show timestamps and computed lead time per task row
+
+Explainability
+
+Add an “How KPIs are calculated” modal page with simple definitions and formulas.
+
+⸻
+
+Non functional requirements
+	•	Clean code structure with blueprints or modular routes
+	•	Seed function that runs once on first launch
+	•	Idempotent simulation buttons so repeated runs do not duplicate unless user selects “Reset Demo Data”
+	•	CSV export for tasks and KPI snapshots for Managers and Admin
+
+⸻
+
+Acceptance tests
+
+The app is complete when:
+	•	Login works for each role
+	•	Dummy org counts match: 1 admin, 2 managers, 18 leads, 22 techs
+	•	Clicking “Generate 50 Task Demands” creates exactly 50 tasks and assigns some
+	•	Clicking “Simulate 7 Days of Execution” generates blocks, completions, acceptances, and rework
+	•	Team Dashboard shows all KPIs with non zero values
+	•	KPI definitions match the definitions above
+	•	Dependency gate blocks improper starts and logs violations
+	•	WIP limit prevents over assignment beyond 3 active tasks per tech

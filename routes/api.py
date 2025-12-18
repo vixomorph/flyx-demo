@@ -19,7 +19,7 @@ def get_kpis():
 
 @api_bp.route('/export/tasks')
 @login_required
-@role_required('admin', 'manager')
+@role_required('admin', 'manager', 'lead')
 def export_tasks():
     tasks = Task.query.all()
     
@@ -67,7 +67,7 @@ def export_tasks():
 
 @api_bp.route('/export/kpis')
 @login_required
-@role_required('admin', 'manager')
+@role_required('admin', 'manager', 'lead')
 def export_kpis():
     kpis = calculate_kpis()
     

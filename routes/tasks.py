@@ -86,7 +86,7 @@ def task_list():
     leads = User.query.filter_by(role='lead').all() if role in ['admin', 'manager'] else []
     techs = User.query.filter_by(role='tech').all() if role in ['admin', 'manager', 'lead'] else []
     workflows = ['Network', 'Optical', 'Rack', 'Power', 'Security']
-    statuses = ['New', 'Ready', 'In Progress', 'Blocked', 'Done', 'Rework', 'Closed']
+    statuses = ['New', 'Ready', 'In Progress', 'Blocked', 'Completed', 'Rework', 'Closed']
     
     return render_template('tasks/list.html',
                          tasks=tasks,
@@ -224,7 +224,7 @@ def complete_task(task_id):
         flash(error, 'error')
         return redirect(url_for('tasks.task_detail', task_id=task_id))
     
-    task.status = 'Done'
+    task.status = 'Completed'
     task.completed_at = datetime.utcnow()
     
     event = Event(task_id=task_id, event_type='Completed', actor_user_id=user_id)
@@ -245,7 +245,7 @@ def accept_task(task_id):
         flash(error, 'error')
         return redirect(url_for('tasks.task_detail', task_id=task_id))
     
-    if task.status != 'Done':
+    if task.status != 'Completed':
         flash('Can only accept completed tasks', 'error')
         return redirect(url_for('tasks.task_detail', task_id=task_id))
     
@@ -275,7 +275,7 @@ def reopen_task(task_id):
         flash('Reason is required to reopen a task', 'error')
         return redirect(url_for('tasks.task_detail', task_id=task_id))
     
-    if task.status not in ['Done', 'Closed']:
+    if task.status not in ['Completed', 'Closed']:
         flash('Can only reopen completed or accepted tasks', 'error')
         return redirect(url_for('tasks.task_detail', task_id=task_id))
     

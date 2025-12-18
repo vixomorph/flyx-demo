@@ -89,7 +89,7 @@
                         <td><a href="{{ url_for('tasks.task_detail', task_id=task.id) }}">#{{ task.id }}</a></td>
                         <td>{{ task.workflow_type }}</td>
                         <td>
-                            <span class="badge bg-{{ 'success' if task.status == 'Closed' else 'warning' if task.status == 'Blocked' else 'info' if task.status == 'In Progress' else 'danger' if task.status == 'Rework' else 'primary' if task.status == 'Ready' else 'secondary' }}">
+                            <span class="badge bg-{{ 'success' if task.status == 'Closed' else 'secondary' if task.status == 'Completed' else 'warning' if task.status == 'Blocked' else 'info' if task.status == 'In Progress' else 'danger' if task.status == 'Rework' else 'primary' if task.status == 'Ready' else 'secondary' }}">
                                 {{ task.status }}
                             </span>
                         </td>

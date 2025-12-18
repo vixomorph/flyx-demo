@@ -1,0 +1,115 @@
+Replit Prompt: Enforce Technician Status Control UI and Backend Guards
+
+Update the existing FLYX Demo app to explicitly support technician-owned execution status updates with visible UI controls and backend enforcement.
+
+This is not optional or simulated. The app is incomplete without this.
+
+⸻
+
+Mandatory UI changes
+
+Technician Dashboard
+Create a page called “My Work (Technician)” visible only to users with role = technician.
+
+This page must show a table of assigned tasks only with these columns:
+	•	Task ID
+	•	Workflow Type
+	•	Skill Required
+	•	Current Status
+	•	Dependency Gate Status (Pass / Fail)
+	•	Total Blocked Time (hours)
+	•	Lead Name
+
+Each row must include action buttons:
+	•	Start Work
+	•	Visible only when status = Ready
+	•	Mark Blocked
+	•	Visible only when status = In Progress
+	•	Resume Work
+	•	Visible only when status = Blocked
+	•	Mark Completed
+	•	Visible only when status = In Progress
+
+Buttons must dynamically enable or disable based on:
+	•	Task status
+	•	Dependency readiness
+	•	WIP limit
+	•	User role
+
+No other role may see these buttons.
+
+⸻
+
+Mandatory backend API endpoints
+
+Implement these endpoints and use them from the UI:
+	•	POST /task/<id>/start
+	•	POST /task/<id>/block
+	•	POST /task/<id>/resume
+	•	POST /task/<id>/complete
+
+Each endpoint must:
+	•	Verify logged-in user is the assigned technician
+	•	Enforce dependency gate rules
+	•	Enforce WIP limits
+	•	Reject unauthorized attempts
+	•	Create an Event record for every action
+
+If an unauthorized action is attempted:
+	•	Return HTTP 403
+	•	Log an Event of type UnauthorizedActionAttempt
+
+⸻
+
+Block workflow enforcement
+
+When Mark Blocked is clicked:
+	•	Display a modal
+	•	Require selection of block reason:
+	•	Access
+	•	Config
+	•	WaitingOnOtherTeam
+	•	Parts
+	•	ValidationFail
+	•	Other
+	•	Create a Block record with start time
+	•	Set task status = Blocked
+
+When Resume Work is clicked:
+	•	Close the open Block record
+	•	Set blocked_end timestamp
+	•	Return task to In Progress
+
+⸻
+
+Dependency gate enforcement
+
+When Start Work is clicked:
+	•	Backend must check:
+	•	dependency_gate_passed = true
+	•	all required dependencies are met
+	•	If not:
+	•	Block the start
+	•	Log a DependencyViolation event
+	•	Show user-friendly error message
+
+⸻
+
+Completion rules
+
+When Mark Completed is clicked:
+	•	Set completed_at timestamp
+	•	Set status = Completed
+	•	Notify the Build Lead in UI (banner or badge)
+	•	Task cannot be accepted by technician
+
+⸻
+
+Non-negotiable acceptance criteria
+
+This task is considered complete only when:
+	•	A technician can manually click buttons to change task state
+	•	Other roles cannot change execution status
+	•	Unauthorized attempts are blocked and logged
+	•	Simulation respects the same rules
+	•	KPIs update based on real technician actions

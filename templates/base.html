@@ -19,9 +19,16 @@
             </div>
             <hr class="text-secondary">
             <ul class="nav flex-column">
+                {% if session.role == 'tech' %}
+                <li class="nav-item">
+                    <a class="nav-link text-white" href="{{ url_for('dashboard.my_work') }}">
+                        <i class="bi bi-tools me-2"></i>My Work
+                    </a>
+                </li>
+                {% endif %}
                 {% if session.role in ['admin', 'manager'] %}
                 <li class="nav-item">
-                    <a class="nav-link text-white" href="{{ url_for('dashboard.team_dashboard') }}">
+                    <a class="nav-link text-white" href="{{ url_for('dashboard.admin_team_dashboard') }}">
                         <i class="bi bi-speedometer2 me-2"></i>Team Dashboard
                     </a>
                 </li>
@@ -33,17 +40,19 @@
                     </a>
                 </li>
                 {% endif %}
+                {% if session.role in ['admin', 'manager'] %}
                 <li class="nav-item">
                     <a class="nav-link text-white" href="{{ url_for('dashboard.technician_dashboard') }}">
-                        <i class="bi bi-tools me-2"></i>Technician Dashboard
+                        <i class="bi bi-chart-bar me-2"></i>Tech Performance
                     </a>
                 </li>
+                {% endif %}
                 <li class="nav-item">
                     <a class="nav-link text-white" href="{{ url_for('tasks.task_list') }}">
                         <i class="bi bi-list-task me-2"></i>Task Queue
                     </a>
                 </li>
-                {% if session.role in ['admin', 'manager', 'lead'] %}
+                {% if session.role == 'lead' %}
                 <li class="nav-item">
                     <a class="nav-link text-white" href="{{ url_for('tasks.create_task') }}">
                         <i class="bi bi-plus-circle me-2"></i>Create Task

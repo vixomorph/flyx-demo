@@ -18,6 +18,7 @@ def create_app():
     from routes.simulation import simulation_bp
     from routes.admin import admin_bp
     from routes.api import api_bp
+    from routes.task_api import task_api_bp
     
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -25,6 +26,7 @@ def create_app():
     app.register_blueprint(simulation_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(task_api_bp)
     
     @app.route('/')
     def index():

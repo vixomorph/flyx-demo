@@ -15,7 +15,7 @@
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>Task Details</span>
-                <span class="badge bg-{{ 'success' if task.status == 'Closed' else 'warning' if task.status == 'Blocked' else 'info' if task.status == 'In Progress' else 'danger' if task.status == 'Rework' else 'primary' if task.status == 'Ready' else 'secondary' }} fs-6">
+                <span class="badge bg-{{ 'success' if task.status == 'Closed' else 'secondary' if task.status == 'Completed' else 'warning' if task.status == 'Blocked' else 'info' if task.status == 'In Progress' else 'danger' if task.status == 'Rework' else 'primary' if task.status == 'Ready' else 'secondary' }} fs-6">
                     {{ task.status }}
                 </span>
             </div>
@@ -197,13 +197,13 @@
                     
                 {% elif session.role == 'lead' %}
                     {% if is_task_creator %}
-                        {% if task.status == 'Done' %}
+                        {% if task.status == 'Completed' %}
                         <form method="POST" action="{{ url_for('tasks.accept_task', task_id=task.id) }}" class="mb-2">
                             <button type="submit" class="btn btn-primary w-100">Accept Completed Work</button>
                         </form>
                         {% endif %}
                         
-                        {% if task.status in ['Done', 'Closed'] %}
+                        {% if task.status in ['Completed', 'Closed'] %}
                         <form method="POST" action="{{ url_for('tasks.reopen_task', task_id=task.id) }}" class="mb-3">
                             <input type="text" name="reason" class="form-control mb-2" placeholder="Reason for reopening (required)" required>
                             <button type="submit" class="btn btn-danger w-100">Reopen Task</button>

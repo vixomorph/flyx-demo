@@ -66,6 +66,20 @@ On first run, the app seeds:
 - **Rework Events per Workflow**: Reopened tasks normalized per 10
 - **Blocked Time**: Average time in blocked state
 - **Flow Efficiency**: Value-add time / Lead time
+- **Timing Anomaly Rate**: Percentage of tasks with timestamp sequence issues
+
+## Process Compliance
+
+The app tracks timing anomalies when timestamps are out of order:
+- `started_at` before `ready_at`
+- `completed_at` before `started_at`
+- `accepted_at` before `completed_at`
+
+Anomalies are displayed as system control gaps, not worker performance issues. Lead time and flow efficiency show "N/A" for anomalous tasks.
+
+Task details page has two sections:
+- **Execution Outcome**: Worker-focused metrics (status, FTR, blocked time)
+- **Process Compliance**: System-focused metrics (compliance status, timing anomalies)
 
 ## Running the App
 

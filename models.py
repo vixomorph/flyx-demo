@@ -64,17 +64,14 @@ class Task(db.Model):
     wip_slot_required = db.Column(db.Boolean, default=True)
     notes = db.Column(db.Text, nullable=True)
     needs_escalation = db.Column(db.Boolean, default=False)
+    process_compliance_status = db.Column(db.String(20), default='N/A')
+    timing_anomaly_flag = db.Column(db.Boolean, default=False)
+    timing_anomaly_reason = db.Column(db.String(200), nullable=True)
     
     dependencies = db.relationship('TaskDependency', backref='task', lazy=True, cascade='all, delete-orphan')
     blocks = db.relationship('Block', backref='task', lazy=True, cascade='all, delete-orphan')
     events = db.relationship('Event', backref='task', lazy=True, cascade='all, delete-orphan')
     required_skill = db.relationship('Skill', backref='tasks_requiring', lazy=True)
-    
-    def get_lead_time_hours(self):
-        if self.accepted_at and self.ready_at:
-            delta = self.accepted_at - self.ready_at
-            return round(delta.total_seconds() / 3600, 2)
-        return None
     
     def get_blocked_time_hours(self):
         total_seconds = 0
@@ -87,8 +84,57 @@ class Task(db.Model):
                 total_seconds += delta.total_seconds()
         return round(total_seconds / 3600, 2)
     
+    def check_dependencies_met(self):
+        required_deps = TaskDependency.query.filter_by(task_id=self.id, is_required=True).all()
+        for dep in required_deps:
+            if not dep.is_met:
+                return False
+        return True
+    
+    def check_timing_anomalies(self):
+        anomalies = []
+        
+        if self.started_at and self.ready_at and self.started_at < self.ready_at:
+            anomalies.append("Work started before readiness was declared")
+        
+        if self.completed_at and self.started_at and self.completed_at < self.started_at:
+            anomalies.append("Completion timestamp precedes start timestamp")
+        
+        if self.accepted_at and self.completed_at and self.accepted_at < self.completed_at:
+            anomalies.append("Acceptance timestamp precedes completion timestamp")
+        
+        return anomalies
+    
+    def evaluate_process_compliance(self):
+        anomalies = self.check_timing_anomalies()
+        
+        if anomalies:
+            self.timing_anomaly_flag = True
+            self.timing_anomaly_reason = "; ".join(anomalies)
+            self.process_compliance_status = 'Violated'
+            return anomalies
+        
+        if self.ready_at or self.started_at or self.completed_at or self.accepted_at:
+            self.timing_anomaly_flag = False
+            self.timing_anomaly_reason = None
+            self.process_compliance_status = 'Passed'
+        else:
+            self.process_compliance_status = 'N/A'
+        
+        return []
+    
+    def get_lead_time_hours(self):
+        if self.accepted_at and self.ready_at:
+            if self.accepted_at < self.ready_at:
+                return None
+            delta = self.accepted_at - self.ready_at
+            return round(delta.total_seconds() / 3600, 2)
+        return None
+    
     def get_value_add_time_hours(self):
         if self.completed_at and self.started_at:
+            if self.completed_at < self.started_at:
+                return None
             total_time = (self.completed_at - self.started_at).total_seconds()
             blocked_time = self.get_blocked_time_hours() * 3600
             value_add = max(0, total_time - blocked_time)
@@ -98,16 +144,9 @@ class Task(db.Model):
     def get_flow_efficiency(self):
         lead_time = self.get_lead_time_hours()
         value_add = self.get_value_add_time_hours()
-        if lead_time and value_add and lead_time > 0:
+        if lead_time and lead_time > 0 and value_add is not None and value_add >= 0:
             return round((value_add / lead_time) * 100, 1)
         return None
-    
-    def check_dependencies_met(self):
-        required_deps = TaskDependency.query.filter_by(task_id=self.id, is_required=True).all()
-        for dep in required_deps:
-            if not dep.is_met:
-                return False
-        return True
 
 class TaskDependency(db.Model):
     __tablename__ = 'task_dependencies'

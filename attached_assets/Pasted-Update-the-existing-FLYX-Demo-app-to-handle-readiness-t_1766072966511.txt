@@ -1,0 +1,160 @@
+Update the existing FLYX Demo app to handle readiness timing anomalies and dependency violations in a leadership friendly way. The goal is to make the demo explainable and prevent confusion when timestamps are out of order.
+
+Problem to fix
+
+Some tasks show negative lead time and negative flow efficiency because started_at or completed_at is earlier than ready_at. This creates confusing metrics and makes it appear like the technician did something wrong.
+
+Required outcome
+	•	Negative lead time must never display as a negative number.
+	•	FTR must not be penalized by readiness timing anomalies.
+	•	The UI must clearly communicate that anomalies are system control gaps, not worker performance issues.
+
+⸻
+
+1) Data model update
+
+Add these fields to Tasks:
+	•	process_compliance_status (string enum: Passed, Violated, N/A)
+	•	timing_anomaly_flag (boolean default false)
+	•	timing_anomaly_reason (string nullable)
+
+Also add to Events:
+	•	Ensure an Event can be logged for TimingAnomalyDetected
+
+Run a migration or recreate SQLite for demo mode if needed.
+
+⸻
+
+2) Timing anomaly detection logic (backend)
+
+On every task read and on every simulation step, evaluate:
+
+If any of these are true:
+	•	started_at exists and ready_at exists and started_at < ready_at
+	•	completed_at exists and started_at exists and completed_at < started_at
+	•	accepted_at exists and completed_at exists and accepted_at < completed_at
+
+Then:
+	•	set timing_anomaly_flag = true
+	•	set process_compliance_status = "Violated"
+	•	set timing_anomaly_reason to a human readable explanation, for example:
+	•	“Work started before readiness was declared”
+	•	“Completion timestamp precedes start timestamp”
+	•	“Acceptance timestamp precedes completion timestamp”
+	•	create an Event:
+	•	event_type = “TimingAnomalyDetected”
+	•	payload_json includes the offending timestamps
+
+If none are true and task is in normal states:
+	•	set process_compliance_status = "Passed"
+
+If task does not have enough timestamps to evaluate:
+	•	set process_compliance_status = "N/A"
+
+⸻
+
+3) KPI calculation rules (critical)
+
+Lead time per task
+
+Lead time must be computed only when:
+	•	ready_at and accepted_at exist
+	•	accepted_at >= ready_at
+Otherwise lead time = NULL
+
+In UI:
+	•	show “N/A” instead of negative values
+	•	show a tooltip: “Lead time not available due to timing anomaly or missing timestamps”
+
+Flow efficiency per task
+
+Compute flow efficiency only when:
+	•	lead time is valid (not NULL)
+	•	started_at and completed_at exist and completed_at >= started_at
+	•	value add time >= 0
+Otherwise flow efficiency = NULL and display “N/A”
+
+FTR (First-Time-Right) definition must remain unchanged
+
+A task counts as FTR if:
+	•	it reaches Accepted
+	•	reopened_count = 0
+Timing anomalies must NOT change FTR.
+
+Dependency violation rate (separate from timing anomalies)
+
+Dependency violations should be tracked only when:
+	•	a technician attempts to start without required dependencies met
+	•	system blocks the start and logs DependencyViolation event
+Do not conflate dependency violations with timing anomalies.
+
+⸻
+
+4) UI changes (leadership clarity)
+
+A) Task Details page must have two distinct sections
+
+Section 1: Execution Outcome (worker focused)
+
+Show tiles:
+	•	Status
+	•	Reopened count
+	•	First-Time-Right: YES/NO (based on Accepted and reopened_count)
+	•	Blocked time hours
+
+This section must never mention readiness anomalies.
+
+Section 2: Process Compliance (system focused)
+
+Add a tile:
+	•	Process Compliance: Passed / Violated / N/A
+
+If timing_anomaly_flag is true, show a yellow banner above the details:
+
+“Process Timing Anomaly Detected: {timing_anomaly_reason}. This indicates a flow control gap (readiness and timestamp sequence), not an execution quality issue.”
+
+Do not blame the technician in text.
+
+B) Replace negative numbers
+
+Anywhere lead time or flow efficiency would display negative or invalid values:
+	•	display “N/A”
+	•	include tooltip explaining why
+
+⸻
+
+5) Dashboard changes
+
+Add a new KPI tile: Timing Anomaly Rate
+
+Timing Anomaly Rate =
+Number of tasks with timing_anomaly_flag true ÷ total tasks evaluated
+
+Add a trend chart showing anomalies over time (baseline vs improved if scenario mode exists).
+
+Add a filter and badge
+
+In task tables:
+	•	Add a badge “Timing Anomaly” when flag is true
+	•	Add a filter toggle to show only anomaly tasks
+
+⸻
+
+6) Simulation changes (reduce anomalies in improved mode)
+
+If scenario mode exists:
+	•	Baseline mode may still produce some anomalies to show why gates matter, but limit to <= 5 percent of tasks.
+	•	Improved mode must produce 0 anomalies.
+Enforce simulation timestamp ordering in improved mode:
+ready_at <= started_at <= completed_at <= accepted_at
+
+⸻
+
+7) Acceptance criteria
+
+The update is complete only when:
+	•	No page shows negative lead time or negative flow efficiency values
+	•	Tasks with out-of-order timestamps show “N/A” and a clear banner explanation
+	•	FTR remains independent and accurate (not penalized by anomalies)
+	•	Timing anomaly rate is visible on dashboards
+	•	Improved scenario produces zero timing anomalies

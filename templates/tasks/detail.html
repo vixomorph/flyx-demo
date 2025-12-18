@@ -10,6 +10,14 @@
     </a>
 </div>
 
+{% if task.timing_anomaly_flag %}
+<div class="alert alert-warning mb-4">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    <strong>Process Timing Anomaly Detected:</strong> {{ task.timing_anomaly_reason }}. 
+    This indicates a flow control gap (readiness and timestamp sequence), not an execution quality issue.
+</div>
+{% endif %}
+
 <div class="row">
     <div class="col-md-8">
         <div class="card mb-4">
@@ -44,24 +52,82 @@
                 </div>
                 {% endif %}
                 
-                <hr>
-                
+            </div>
+        </div>
+        
+        <div class="card mb-4">
+            <div class="card-header">Execution Outcome</div>
+            <div class="card-body">
                 <div class="row text-center">
                     <div class="col">
-                        <h5>{{ task.get_lead_time_hours() or '-' }}h</h5>
-                        <small class="text-muted">Lead Time</small>
+                        <span class="badge bg-{{ 'success' if task.status == 'Closed' else 'secondary' if task.status == 'Completed' else 'warning' if task.status == 'Blocked' else 'info' if task.status == 'In Progress' else 'danger' if task.status == 'Rework' else 'primary' }} fs-6">
+                            {{ task.status }}
+                        </span>
+                        <small class="text-muted d-block mt-1">Status</small>
+                    </div>
+                    <div class="col">
+                        <h5>{{ task.reopened_count }}</h5>
+                        <small class="text-muted">Reopened Count</small>
+                    </div>
+                    <div class="col">
+                        {% if task.status == 'Closed' %}
+                            {% if task.reopened_count == 0 %}
+                            <span class="badge bg-success fs-6">YES</span>
+                            {% else %}
+                            <span class="badge bg-danger fs-6">NO</span>
+                            {% endif %}
+                        {% else %}
+                        <span class="badge bg-secondary fs-6">-</span>
+                        {% endif %}
+                        <small class="text-muted d-block mt-1">First-Time-Right</small>
                     </div>
                     <div class="col">
                         <h5>{{ task.get_blocked_time_hours() or 0 }}h</h5>
                         <small class="text-muted">Blocked Time</small>
                     </div>
-                    <div class="col">
-                        <h5>{{ task.get_flow_efficiency() or '-' }}%</h5>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mb-4">
+            <div class="card-header">Process Compliance</div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <span class="badge bg-{{ 'success' if task.process_compliance_status == 'Passed' else 'warning' if task.process_compliance_status == 'Violated' else 'secondary' }} fs-6">
+                            {{ task.process_compliance_status or 'N/A' }}
+                        </span>
+                        <small class="text-muted d-block mt-1">Process Compliance</small>
+                    </div>
+                    <div class="col-md-3">
+                        {% set lead_time = task.get_lead_time_hours() %}
+                        {% if lead_time is not none and lead_time >= 0 %}
+                        <h5>{{ lead_time }}h</h5>
+                        {% else %}
+                        <h5 title="Lead time not available due to timing anomaly or missing timestamps">N/A</h5>
+                        {% endif %}
+                        <small class="text-muted">Lead Time</small>
+                    </div>
+                    <div class="col-md-3">
+                        {% set flow_eff = task.get_flow_efficiency() %}
+                        {% if flow_eff is not none and flow_eff >= 0 %}
+                        <h5>{{ flow_eff }}%</h5>
+                        {% else %}
+                        <h5 title="Flow efficiency not available due to timing anomaly or missing timestamps">N/A</h5>
+                        {% endif %}
                         <small class="text-muted">Flow Efficiency</small>
                     </div>
-                    <div class="col">
-                        <h5>{{ task.reopened_count }}</h5>
-                        <small class="text-muted">Reopened</small>
+                    <div class="col-md-3">
+                        {% if task.timing_anomaly_flag %}
+                        <span class="badge bg-warning">
+                            <i class="bi bi-exclamation-triangle"></i> Anomaly
+                        </span>
+                        {% else %}
+                        <span class="badge bg-success">
+                            <i class="bi bi-check-circle"></i> OK
+                        </span>
+                        {% endif %}
+                        <small class="text-muted d-block mt-1">Timing Status</small>
                     </div>
                 </div>
             </div>

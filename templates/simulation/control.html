@@ -41,8 +41,8 @@
     <div class="col-md-2">
         <div class="card text-center bg-success text-white">
             <div class="card-body">
-                <h3>{{ done + closed }}</h3>
-                <small>Done/Closed</small>
+                <h3>{{ completed + closed }}</h3>
+                <small>Completed/Closed</small>
             </div>
         </div>
     </div>
@@ -51,6 +51,22 @@
             <div class="card-body">
                 <h3>{{ rework }}</h3>
                 <small>Rework</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card {% if anomaly_count > 0 %}border-warning{% endif %}">
+            <div class="card-body d-flex align-items-center">
+                <div class="me-3">
+                    <i class="bi bi-exclamation-triangle fs-2 {% if anomaly_count > 0 %}text-warning{% else %}text-success{% endif %}"></i>
+                </div>
+                <div>
+                    <h4 class="mb-0">{{ anomaly_count }}</h4>
+                    <small class="text-muted">Timing Anomalies</small>
+                </div>
             </div>
         </div>
     </div>

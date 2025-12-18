@@ -81,6 +81,10 @@ def task_list():
     if violation == 'true':
         query = query.filter_by(dependency_violation=True)
     
+    anomaly = request.args.get('anomaly')
+    if anomaly == 'true':
+        query = query.filter_by(timing_anomaly_flag=True)
+    
     tasks = query.order_by(Task.ready_at.desc()).all()
     
     leads = User.query.filter_by(role='lead').all() if role in ['admin', 'manager'] else []
@@ -131,6 +135,7 @@ def start_task(task_id):
     
     task.status = 'In Progress'
     task.started_at = datetime.utcnow()
+    task.evaluate_process_compliance()
     
     event = Event(task_id=task_id, event_type='Started', actor_user_id=user_id)
     db.session.add(event)
@@ -226,6 +231,7 @@ def complete_task(task_id):
     
     task.status = 'Completed'
     task.completed_at = datetime.utcnow()
+    task.evaluate_process_compliance()
     
     event = Event(task_id=task_id, event_type='Completed', actor_user_id=user_id)
     db.session.add(event)
@@ -251,6 +257,7 @@ def accept_task(task_id):
     
     task.status = 'Closed'
     task.accepted_at = datetime.utcnow()
+    task.evaluate_process_compliance()
     
     event = Event(task_id=task_id, event_type='Accepted', actor_user_id=user_id)
     db.session.add(event)

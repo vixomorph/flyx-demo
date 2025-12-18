@@ -16,18 +16,21 @@ def simulation_control():
     ready_tasks = Task.query.filter_by(status='Ready').count()
     in_progress = Task.query.filter_by(status='In Progress').count()
     blocked = Task.query.filter_by(status='Blocked').count()
-    done = Task.query.filter_by(status='Done').count()
+    completed = Task.query.filter_by(status='Completed').count()
     closed = Task.query.filter_by(status='Closed').count()
     rework = Task.query.filter_by(status='Rework').count()
+    
+    anomaly_count = Task.query.filter_by(timing_anomaly_flag=True).count()
     
     return render_template('simulation/control.html',
                          task_count=task_count,
                          ready_tasks=ready_tasks,
                          in_progress=in_progress,
                          blocked=blocked,
-                         done=done,
+                         completed=completed,
                          closed=closed,
-                         rework=rework)
+                         rework=rework,
+                         anomaly_count=anomaly_count)
 
 @simulation_bp.route('/simulation/generate-demand', methods=['POST'])
 @login_required
@@ -179,7 +182,7 @@ def run_execution():
     now = datetime.utcnow()
     
     for day in range(7):
-        day_start = now - timedelta(days=6-day)
+        day_offset = 6 - day
         
         ready_tasks = Task.query.filter(
             Task.status == 'Ready',
@@ -189,7 +192,12 @@ def run_execution():
         
         for task in ready_tasks[:int(len(ready_tasks) * 0.6)]:
             task.status = 'In Progress'
-            task.started_at = day_start + timedelta(hours=random.uniform(0, 8))
+            if task.ready_at:
+                task.started_at = task.ready_at + timedelta(hours=random.uniform(0.5, 4))
+            else:
+                task.started_at = now - timedelta(days=day_offset, hours=-random.uniform(0, 8))
+            
+            task.evaluate_process_compliance()
             
             event = Event(task_id=task.id, event_type='Started', 
                          event_time=task.started_at, actor_user_id=task.assigned_to)
@@ -202,7 +210,10 @@ def run_execution():
         
         for task in to_block:
             reason = random.choice(blocked_reasons)
-            block_time = day_start + timedelta(hours=random.uniform(0, 12))
+            if task.started_at:
+                block_time = task.started_at + timedelta(hours=random.uniform(0.5, 2))
+            else:
+                block_time = now - timedelta(days=day_offset) + timedelta(hours=random.uniform(0, 12))
             
             task.status = 'Blocked'
             block = Block(task_id=task.id, blocked_reason=reason, blocked_start=block_time)
@@ -243,9 +254,18 @@ def run_execution():
         to_complete = random.sample(workable, int(len(workable) * 0.4)) if workable else []
         
         for task in to_complete:
-            complete_time = day_start + timedelta(hours=random.uniform(6, 20))
-            task.status = 'Done'
+            if task.started_at:
+                complete_time = task.started_at + timedelta(hours=random.uniform(2, 8))
+            else:
+                complete_time = now - timedelta(days=day_offset) + timedelta(hours=random.uniform(6, 20))
+            
+            if complete_time > now:
+                complete_time = now - timedelta(hours=random.uniform(1, 4))
+            
+            task.status = 'Completed'
             task.completed_at = complete_time
+            
+            task.evaluate_process_compliance()
             
             event = Event(task_id=task.id, event_type='Completed', 
                          event_time=complete_time, actor_user_id=task.assigned_to)
@@ -253,14 +273,19 @@ def run_execution():
         
         db.session.commit()
         
-        done_tasks = Task.query.filter_by(status='Done').all()
-        for task in done_tasks:
+        completed_tasks = Task.query.filter_by(status='Completed').all()
+        for task in completed_tasks:
             if task.completed_at and random.random() < 0.7:
                 accept_lag = timedelta(hours=random.uniform(2, 12))
                 accept_time = task.completed_at + accept_lag
                 
+                if accept_time > now:
+                    accept_time = now
+                
                 task.status = 'Closed'
                 task.accepted_at = accept_time
+                
+                task.evaluate_process_compliance()
                 
                 event = Event(task_id=task.id, event_type='Accepted', 
                              event_time=accept_time, actor_user_id=task.created_by)

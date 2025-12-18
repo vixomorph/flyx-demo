@@ -74,6 +74,22 @@
     </div>
 </div>
 
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card {% if kpis.timing_anomaly_rate > 0 %}border-warning{% endif %}">
+            <div class="card-body d-flex align-items-center">
+                <div class="me-3">
+                    <i class="bi bi-exclamation-triangle fs-2 {% if kpis.timing_anomaly_rate > 0 %}text-warning{% else %}text-success{% endif %}"></i>
+                </div>
+                <div>
+                    <h4 class="mb-0">{{ kpis.timing_anomaly_rate }}%</h4>
+                    <small class="text-muted">Timing Anomaly Rate ({{ kpis.anomaly_count }} tasks)</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="row mb-4">
     <div class="col-12">
         <div class="card">
@@ -124,6 +140,14 @@
             <div class="card-header">Flow Efficiency by Workflow</div>
             <div class="card-body">
                 <canvas id="flowEfficiencyChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Timing Anomaly Trend</div>
+            <div class="card-body">
+                <canvas id="anomalyTrendChart"></canvas>
             </div>
         </div>
     </div>
@@ -192,6 +216,24 @@ if (Object.keys(chartData.flow_efficiency_by_workflow).length > 0) {
             }]
         },
         options: { responsive: true, maintainAspectRatio: false, scales: { y: { max: 100 } } }
+    });
+}
+
+if (chartData.anomaly_trend && chartData.anomaly_trend.length > 0) {
+    new Chart(document.getElementById('anomalyTrendChart'), {
+        type: 'line',
+        data: {
+            labels: chartData.anomaly_trend.map(d => d.date),
+            datasets: [{
+                label: 'Anomaly Rate %',
+                data: chartData.anomaly_trend.map(d => d.rate),
+                borderColor: '#ffc107',
+                backgroundColor: 'rgba(255, 193, 7, 0.1)',
+                tension: 0.3,
+                fill: true
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
     });
 }
 </script>

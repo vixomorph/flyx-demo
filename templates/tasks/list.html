@@ -58,6 +58,12 @@
                 </select>
             </div>
             <div class="col-md-2">
+                <select name="anomaly" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    <option value="true" {% if request.args.get('anomaly') == 'true' %}selected{% endif %}>Timing Anomalies</option>
+                </select>
+            </div>
+            <div class="col-md-2">
                 <button type="submit" class="btn btn-sm btn-primary">Filter</button>
                 <a href="{{ url_for('tasks.task_list') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
             </div>
@@ -81,6 +87,7 @@
                         <th>Ready At</th>
                         <th>Lead Time</th>
                         <th>Violation</th>
+                        <th>Anomaly</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -98,10 +105,20 @@
                         <td>{{ task.creator.full_name if task.creator else '-' }}</td>
                         <td>{{ task.assignee.full_name if task.assignee else 'Unassigned' }}</td>
                         <td>{{ task.ready_at.strftime('%Y-%m-%d %H:%M') if task.ready_at else '-' }}</td>
-                        <td>{{ task.get_lead_time_hours() or '-' }}h</td>
+                        {% set lead_time = task.get_lead_time_hours() %}
+                        <td>{% if lead_time is not none %}{{ lead_time }}h{% else %}N/A{% endif %}</td>
                         <td>
                             {% if task.dependency_violation %}
                             <span class="badge bg-danger">Yes</span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if task.timing_anomaly_flag %}
+                            <span class="badge bg-warning" title="{{ task.timing_anomaly_reason }}">
+                                <i class="bi bi-exclamation-triangle"></i>
+                            </span>
                             {% else %}
                             <span class="text-muted">-</span>
                             {% endif %}

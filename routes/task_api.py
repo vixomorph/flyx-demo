@@ -76,6 +76,7 @@ def api_start_task(task_id):
     
     task.status = 'In Progress'
     task.started_at = datetime.utcnow()
+    task.evaluate_process_compliance()
     
     event = Event(task_id=task_id, event_type='Started', actor_user_id=user_id)
     db.session.add(event)
@@ -158,6 +159,7 @@ def api_complete_task(task_id):
     
     task.status = 'Completed'
     task.completed_at = datetime.utcnow()
+    task.evaluate_process_compliance()
     
     event = Event(task_id=task_id, event_type='Completed', actor_user_id=user_id)
     db.session.add(event)
